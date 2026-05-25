@@ -70,4 +70,4 @@ npm start     # production
 
 ---
 
-If you want, I can add a concise OpenAPI spec or a one-page usage README with example cURL requests for each endpoint.
+
