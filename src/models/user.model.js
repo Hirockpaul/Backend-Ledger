@@ -27,7 +27,18 @@ const userSchema = new mongoose.Schema({
         default: false,
         immutable: true,
         select: false
-    }
+    },
+    role : {
+    type: String,
+
+    enum: {
+
+        values :["USER", "ADMIN", "SUPPORT"],
+
+        message: "invalid role"
+    },
+    default: "USER"
+}
 
 }, { 
     timestamps: true
@@ -48,6 +59,8 @@ userSchema.pre('save', async function() {
 userSchema.methods.comparePassword = async function(password) {
     return await bcrypt.compare(password, this.password)
 }
+
+
 
 const User = mongoose.model('User', userSchema)
 

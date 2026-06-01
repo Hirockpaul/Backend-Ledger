@@ -4,7 +4,8 @@ const AccountModel = require('../models/account.model')
 const emailService = require('../services/email.service')
 const users = require('../models/user.model')
 const mongoose = require('mongoose')
-
+const auditService = require("../services/audit.service"
+);
 
 /**
  * create a new transaction
@@ -149,7 +150,7 @@ async function createTransaction(req, res) {
     }], { session })
 
     await transactionModel.findByIdAndUpdate(
-       { _id: transaction._id },
+       transaction._id,
        { status: 'COMPLETED' },
        { session }
     )
@@ -165,6 +166,7 @@ async function createTransaction(req, res) {
 } finally {
     session.endSession()
 }
+
 
     /*
         * send email notification to sender and receiver
@@ -258,6 +260,25 @@ async function createInitialFundsTransaction(req, res)
 
     await session.commitTransaction()
 
+    const ipAddress =
+    req.headers["x-forwarded-for"] ||
+    req.socket.remoteAddress;
+
+const deviceInfo =
+    req.headers["user-agent"];
+
+await auditService.createAuditLog({
+    user: req.user._id,
+    action: "MONEY_TRANSFER",
+    ipAddress,
+    deviceInfo,
+    metadata: {
+        fromAccount,
+        toAccount,
+        amount: transactionAmount,
+        transactionId: transaction._id,
+    },
+});
 
     const emailResult = await emailService.sendTransactionEmail(userDetails.email, userDetails.name, transactionAmount, toAccount )    
     return res.status(201).json({
@@ -265,17 +286,22 @@ async function createInitialFundsTransaction(req, res)
         transaction
     })
   } catch (error) {
+    console.error(error)
+
     await session.abortTransaction()
 
     return res.status(400).json({
-      message: 'Initial funds transaction failed, please try again',
+        message: 'Transaction failed, please try again',
     })
+
   } finally {
     session.endSession()
   }
-
+ 
+  
 
 }
+
 module.exports = {
     createTransaction,
     createInitialFundsTransaction

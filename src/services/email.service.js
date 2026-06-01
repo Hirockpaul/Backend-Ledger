@@ -1,4 +1,5 @@
 const nodeMailer = require("nodemailer");
+const EmailLog = require("../models/emailLog.model");
 
 const transporter = nodeMailer.createTransport({
     service: "gmail",
@@ -43,8 +44,30 @@ const sendEmail = async (to, subject, text, html) => {
     }
 };
 
+async function createEmailLog({
+  user,
+  email,
+  type,
+  subject,
+  status = "SENT",
+  errorMessage = null,
+}) {
+  try {
+    await EmailLog.create({
+      user,
+      email,
+      type,
+      subject,
+      status,
+      errorMessage,
+    });
+  } catch (error) {
+    console.error("Email Log Error:", error.message);
+  }
+}
+
 // registration email
-const sendRegistrationEmail = async (userEmail, name) => {
+const sendRegistrationEmail = async (userEmail, name, userId) => {
     const subject = "Welcome to Backend Ledger!";
 
     const text = `Hello ${name},
@@ -68,9 +91,40 @@ The Backend Ledger Team`;
             The Backend Ledger Team
         </p>
     `;
+    try {
+        const result = await sendEmail(
+            userEmail,
+            subject,
+            text,
+            html
+        );
 
-    return sendEmail(userEmail, subject, text, html);
+        await createEmailLog({
+            user: userId,
+            email: userEmail,
+            type: "WELCOME_EMAIL",
+            subject,
+            status: result.success ? "SENT" : "FAILED",
+            errorMessage: result.success ? null : result.error,
+        });
+
+        return result;
+
+    } catch (error) {
+
+        await createEmailLog({
+            user: userId,
+            email: userEmail,
+            type: "WELCOME_EMAIL",
+            subject,
+            status: "FAILED",
+            errorMessage: error.message,
+        });
+
+        throw error;
+    }
 };
+
 
 async function sendTransactionEmail(userEmail, name, amount, toAccount) {
     const subject = "Transaction Confirmation";
@@ -150,10 +204,13 @@ The Backend Ledger Team`;
 
     return sendEmail(userEmail, subject, text, html);
 }
+
 module.exports = {
     sendEmail,
     sendRegistrationEmail,
     sendTransactionEmail,
     sendTransactionFailedEmail,
-    sendLowBalanceEmail
+    sendLowBalanceEmail,
+    createEmailLog,
+    
 };
